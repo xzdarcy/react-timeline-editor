@@ -16,6 +16,7 @@
   },
   "packageManager": "yarn@4.9.2",
   "scripts": {
+    "test": "node --test tests/*.test.cjs",
     "docs": "yarn workspace docs run",
     "example": "yarn workspace example run",
     "build": "yarn workspaces foreach -ptvA --no-private --include='packages/**' run build || exit 1",

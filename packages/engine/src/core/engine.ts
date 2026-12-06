@@ -83,8 +83,8 @@ export class TimelineEngine extends Emitter<EventTypes> implements ITimelineEngi
   }
   set data(data: TimelineRow[]) {
     if (this.isPlaying) this.pause();
-    this._dealData(data);
     this._dealClear();
+    this._dealData(data);
     this._dealEnter(this._currentTime);
   }
 
@@ -129,12 +129,16 @@ export class TimelineEngine extends Emitter<EventTypes> implements ITimelineEngi
    * @memberof TimelineEngine
    */
   setTime(time: number, isTick?: boolean): boolean {
+    return this._setTime(time, isTick, true);
+  }
+
+  private _setTime(time: number, isTick: boolean | undefined, resetCursor: boolean): boolean {
     const result = isTick || this.trigger('beforeSetTime', { time, engine: this });
     if (!result) return false;
 
     this._currentTime = time;
 
-    this._next = 0;
+    if (resetCursor) this._next = 0;
     this._dealLeave(time);
     this._dealEnter(time);
 
@@ -230,7 +234,9 @@ export class TimelineEngine extends Emitter<EventTypes> implements ITimelineEngi
 
     // 设置当前时间
     if (to && to <= currentTime) currentTime = to;
-    this.setTime(currentTime, true);
+    // Forward playback can continue from the next unvisited action. Seeking
+    // (including backwards movement) needs to rebuild that position.
+    this._setTime(currentTime, true, currentTime < this._currentTime);
 
     // 执行动作
     this._tickAction(currentTime);
