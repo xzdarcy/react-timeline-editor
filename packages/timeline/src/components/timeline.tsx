@@ -39,6 +39,7 @@ export const Timeline = React.forwardRef<TimelineState, TimelineEditor>((props, 
 
   // 编辑器数据
   const [editorData, setEditorData] = useState(data);
+  const handledEditorData = useRef<TimelineRow[] | null>(null);
   // scale数量
   const [scaleCount, setScaleCount] = useState(MIN_SCALE_COUNT);
   // 光标距离
@@ -50,19 +51,24 @@ export const Timeline = React.forwardRef<TimelineState, TimelineEditor>((props, 
 
   /** 监听数据变化 */
   useLayoutEffect(() => {
-    handleSetScaleCount(getScaleCountByRows(data, { scale }));
     setEditorData(data);
-  }, [data, minScaleCount, maxScaleCount, scale]);
+  }, [data]);
+
+  useLayoutEffect(() => {
+    handleSetScaleCount(getScaleCountByRows(editorData, { scale }));
+  }, [editorData, minScaleCount, maxScaleCount, scale]);
 
   useEffect(() => {
     engineRef.current.effects = effects;
   }, [effects]);
 
   useEffect(() => {
-    engineRef.current.data = editorData;
-  }, [editorData]);
+    if (handledEditorData.current === editorData) {
+      handledEditorData.current = null;
+      return;
+    }
 
-  useEffect(() => {
+    engineRef.current.data = editorData;
     autoReRender && engineRef.current.reRender();
   }, [editorData]);
 
@@ -80,6 +86,10 @@ export const Timeline = React.forwardRef<TimelineState, TimelineEditor>((props, 
   /** 处理主动数据变化 */
   const handleEditorDataChange = (editorData: TimelineRow[]) => {
     const result = onChange?.(editorData);
+    // Keep the editor state in sync even without a parent onChange handler.
+    // The handler's false return value only opts out of engine synchronization.
+    handledEditorData.current = editorData;
+    setEditorData(editorData);
     if (result !== false) {
       engineRef.current.data = editorData;
       autoReRender && engineRef.current.reRender();

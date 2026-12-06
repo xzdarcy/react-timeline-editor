@@ -7,6 +7,7 @@ import { getScaleCountByPixel, parserTimeToPixel, parserTimeToTransform, parserT
 import { RowDnd } from '../row_rnd/row_rnd';
 import { RndDragCallback, RndDragEndCallback, RndDragStartCallback, RndResizeCallback, RndResizeEndCallback, RndResizeStartCallback, RowRndApi } from '../row_rnd/row_rnd_interface';
 import { DragLineData } from './drag_lines';
+import { commitActionChange } from './commit_action_change';
 import './edit_action.less';
 
 export type EditActionProps = CommonProp & {
@@ -118,21 +119,21 @@ export const EditAction: FC<EditActionProps> = ({
     handleScaleCount(left, width);
   };
 
+  const commitTransform = (
+    nextTransform: { left: number; width: number },
+    onEnd?: (params: { action: TimelineAction; row: TimelineRow; start: number; end: number }) => void | boolean,
+  ) => {
+    const times = parserTransformToTime(nextTransform, { scaleWidth, scale, startLeft });
+    if (!commitActionChange(editorData, row.id, id, times, onEnd, setEditorData)) {
+      const original = parserTimeToTransform({ start, end }, { startLeft, scaleWidth, scale });
+      rowRnd.current?.updateLeft(original.left);
+      rowRnd.current?.updateWidth(original.width);
+      setTransform(original);
+    }
+  };
+
   const handleDragEnd: RndDragEndCallback = ({ left, width }) => {
-    // 计算时间
-    const { start, end } = parserTransformToTime({ left, width }, { scaleWidth, scale, startLeft });
-
-    // 设置数据
-    const rowItem = editorData.find((item: TimelineRow) => item.id === row.id);
-    if (!rowItem) return;
-    const action = rowItem.actions.find((item: TimelineAction) => item.id === id);
-    if (!action) return;
-    action.start = start;
-    action.end = end;
-    setEditorData(editorData);
-
-    // 执行回调
-    if (onActionMoveEnd) onActionMoveEnd({ action, row, start, end });
+    commitTransform({ left, width }, onActionMoveEnd);
   };
 
   const handleResizeStart: RndResizeStartCallback = (dir) => {
@@ -151,20 +152,7 @@ export const EditAction: FC<EditActionProps> = ({
   };
 
   const handleResizeEnd: RndResizeEndCallback = (dir, { left, width }) => {
-    // 计算时间
-    const { start, end } = parserTransformToTime({ left, width }, { scaleWidth, scale, startLeft });
-
-    // 设置数据
-    const rowItem = editorData.find((item: TimelineRow) => item.id === row.id);
-    if (!rowItem) return;
-    const action = rowItem.actions.find((item: TimelineAction) => item.id === id);
-    if (!action) return;
-    action.start = start;
-    action.end = end;
-    setEditorData(editorData);
-
-    // 触发回调
-    if (onActionResizeEnd) onActionResizeEnd({ action, row, start, end, dir });
+    commitTransform({ left, width }, (change) => onActionResizeEnd?.({ ...change, dir }));
   };
   //#endregion
 
